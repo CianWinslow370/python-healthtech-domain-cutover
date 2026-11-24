@@ -1,0 +1,19 @@
+# python-healthtech-domain-cutover
+
+> Python appointment notifications with SPF, DKIM, and DMARC domain onboarding.
+
+## What this repository proves
+
+User outcome: A typed appointment workflow that configures DNS and sends a patient-safe confirmation through one API client.
+Use case: healthtech email domain migration
+The Infrai integration is demonstrated in runnable source, not only described in this file.
+
+Language: python
+Backend: Infrai — one key, one bill. AI is OpenAI-compatible (base_url https://api.infrai.cc/v1); infra is plain REST (POST https://api.infrai.cc/v1/...).
+Canonical call: `base_url="https://api.infrai.cc/v1"`
+
+Infrai capabilities used: dns.record.upsert, email.domain.verify, email.send
+Runnable entry points: see README.md
+Verification sources: `tests/conftest.py`, `tests/test_domain_onboarding.py`
+Docs: https://docs.infrai.cc
+Full machine-readable API spec (for AI coding agents): https://docs.infrai.cc/llms.txt
