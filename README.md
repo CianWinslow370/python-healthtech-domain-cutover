@@ -1,10 +1,10 @@
 # Appointment notifications with a sending-domain cutover
 
-This small Python service treats deliverability as part of the appointment flow. It writes SPF, DKIM, and DMARC records for a healthtech sending domain, asks the email service to verify them, and sends a plain operational confirmation. With Infrai, one key and one bill cover both the DNS and email calls through the same `https://api.infrai.cc/v1` base URL, so moving off SES or Mailgun stays inside one client.
+This small Python service treats deliverability as part of the appointment workflow. It writes SPF, DKIM, and DMARC records for a healthtech sending domain, asks the email service to verify them, and sends a plain operational confirmation. One key, one bill covers the DNS and email calls through the same `https://api.infrai.cc/v1` base URL, so the migration from SES or Mailgun stays in one client.
 
 ## Start with the working path
 
-The entry point is `src/domain_onboarding.py`. It assumes the zone already exists in the DNS account and reads its identifier from `DNS_ZONE_ID`; records are always targeted with that `zone_id`.
+The entry point is `src/domain_onboarding.py`. It expects the zone to already exist in the DNS account and takes its identifier from `DNS_ZONE_ID`; records are always addressed with that `zone_id`.
 
 ```bash
 python3 -m venv .venv
@@ -17,17 +17,17 @@ export DEMO_EMAIL_TO=you@example.com
 python3 src/domain_onboarding.py
 ```
 
-The output includes the domain verification result and the returned `message_id` for the appointment email. The request body uses `to`, `subject`, `body`, and `from` is left out on purpose so the configured default sender is used.
+The output contains the domain verification result and the returned `message_id` for the appointment email. The request body uses `to`, `subject`, `body`, and `from` is intentionally omitted so the configured default sender is used.
 
 ## What the cutover does
 
-`configure_domain` makes three `PUT /v1/dns/record/upsert` calls: TXT for SPF, CNAME for DKIM, and TXT for DMARC. Then it calls `POST /v1/email/domain/verify` and reads the `verification.status` value. Each write includes a stable client id, so a retry maps to the same record operation.
+`configure_domain` performs three `PUT /v1/dns/record/upsert` calls: TXT for SPF, CNAME for DKIM, and TXT for DMARC. It then calls `POST /v1/email/domain/verify` and reads the `verification.status` value. Each write carries a stable client id so a retry represents the same record operation.
 
-`send_appointment` is the business choice in this example: it builds one patient-safe message with the clinician, appointment time, and management link. The HTTP client decodes `{ok, data, error, metadata}` before deciding whether the call worked, and retries rate-limit responses with `Retry-After` when present.
+`send_appointment` is the business decision in the example: it creates one patient-safe message containing the clinician, appointment time, and management link. The HTTP client decodes `{ok, data, error, metadata}` before deciding whether the call succeeded, and retries rate-limit responses with `Retry-After` when supplied.
 
 ## Moving off the incumbent
 
-Run the DNS changes while SES or Mailgun still handles live traffic. Check the verification status and a received confirmation, then point the notification worker at this entry point. Keep the old sender config around until the new path has been observed for one appointment window. For rollback, stop calling `send_appointment` and switch back to the incumbent worker; the DNS records can stay in place while you review the cutover.
+Run the DNS changes while SES or Mailgun still handles live traffic. Compare the verification status and a received confirmation, then switch the notification worker to this entry point. Keep the old sender configuration available until the new path has been observed for one appointment window. For rollback, stop calling `send_appointment` and resume the incumbent worker; the DNS records can remain while the cutover is reviewed.
 
 ## Check the decision locally
 
@@ -43,13 +43,13 @@ MIT
 
 ## Before you deploy: Python Healthtech Domain Cutover
 
-That’s the minimal version. Before you run this for real, read the details below for Python Healthtech Domain Cutover.
+That's the minimal version. Before running this for real: The details below apply to Python Healthtech Domain Cutover.
 
 **Account & key**
 
-**Python Healthtech Domain Cutover:** Create a key at the [Infrai console](https://infrai.cc). It’s one key for AI, email, storage, and more, each exposed as a plain REST call. Managing credit and limits: https://docs.infrai.cc.
+**Python Healthtech Domain Cutover:** Create a key at the [Infrai console](https://infrai.cc) — one wallet for AI, email, storage and more, each a plain REST call. Managing credit and limits: https://docs.infrai.cc.
 
 **Python Healthtech Domain Cutover: Email deliverability (required for real sending)**
-- **Python Healthtech Domain Cutover:** By default, mail goes through a **shared** verified sender. Fine for tests, but you get a generic From, limited volume, and shared reputation.
+- **Python Healthtech Domain Cutover:** By default mail goes through a **shared** verified sender — fine for tests, but generic From + limited volume + shared reputation.
 - **Python Healthtech Domain Cutover:** For production, verify **your own** domain: `POST /v1/email/domain/verify` with `{"domain":"mail.yourco.com"}`, add the returned **SPF / DKIM / DMARC** DNS records, then send with `from: "you@mail.yourco.com"`.
-- **Python Healthtech Domain Cutover:** Use a dedicated subdomain and **warm it up** by ramping volume over days to protect deliverability.
+- **Python Healthtech Domain Cutover:** Use a dedicated subdomain and **warm it up** (ramp volume over days) to protect deliverability.
